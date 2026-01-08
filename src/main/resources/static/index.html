@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>TSP Ha Long Demo</title>
+
+  <!-- Leaflet CSS -->
+  <!-- Leaflet CSS + fallback -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+    onerror="this.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; this.removeAttribute('integrity');"
+  />
+
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --muted: #9ca3af;
+      --text: #e5e7eb;
+      --accent: #2563eb;
+      --accent-dark: #1e40af;
+      --card: #1f2937;
+      --border: #1f2937;
+      --danger: #ef4444;
+      --success: #22c55e;
+    }
+    
+    * { box-sizing: border-box; }
+    
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      height: 100vh;
+      overflow: hidden;
+    }
+    
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--accent);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--accent-dark);
+    }
+    
+    #left-panel {
+      padding: 22px;
+      background: var(--panel);
+      border-right: 1px solid rgba(37,99,235,0.2);
+      overflow-y: auto;
+      box-shadow: 4px 0 24px rgba(0,0,0,0.3);
+    }
+    
+    #map {
+      width: 100%;
+      height: 100vh;
+      position: relative;
+    }
+    
+    h1 {
+      font-size: 24px;
+      margin: 0 0 10px 0;
+      letter-spacing: 0.4px;
+      color: var(--accent);
+      animation: fadeInDown 0.5s ease;
+    }
+    
+    @keyframes fadeInDown {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateX(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+    
+    p.desc { 
+      color: var(--muted); 
+      margin-top: 4px; 
+      margin-bottom: 16px;
+      line-height: 1.5;
+      animation: fadeIn 0.6s ease;
+    }
+    
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(37,99,235,0.15);
+      color: var(--text);
+      border: 1px solid rgba(37,99,235,0.3);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      margin-bottom: 14px;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(37,99,235,0.1);
+      animation: fadeIn 0.4s ease;
+    }
+    
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(37,99,235,0.2);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      animation: slideIn 0.5s ease;
+    }
+    
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 50px rgba(0,0,0,0.4), 0 0 20px rgba(37,99,235,0.2);
+      border-color: rgba(37,99,235,0.4);
+    }
+    
+    label {
+      font-weight: 600;
+      display: block;
+      margin-top: 10px;
+      margin-bottom: 6px;
+      color: var(--text);
+      font-size: 13px;
+      letter-spacing: 0.3px;
+    }
+    
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 8px;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    
+    th, td {
+      border: 1px solid rgba(37,99,235,0.15);
+      padding: 8px 10px;
+      text-align: left;
+      font-size: 13px;
+      background: rgba(15,23,42,0.6);
+      transition: background 0.2s ease;
+    }
+    
+    th {
+      background: rgba(37,99,235,0.15);
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+      color: var(--accent);
+    }
+    
+    tbody tr {
+      transition: background 0.2s ease, transform 0.1s ease;
+    }
+    
+    tbody tr:hover {
+      background: rgba(37,99,235,0.08);
+      transform: scale(1.01);
+    }
+    
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      background: rgba(11,18,32,0.8);
+      border: 1px solid rgba(37,99,235,0.2);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 9px 12px;
+      outline: none;
+      transition: all 0.25s ease;
+      font-size: 13px;
+    }
+    
+    input[type="text"]:focus, input[type="number"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37,99,235,0.15), 0 4px 12px rgba(37,99,235,0.2);
+      background: rgba(11,18,32,1);
+      transform: translateY(-1px);
+    }
+    
+    input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+    
+    .btn {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-weight: 700;
+      font-size: 13px;
+      transition: all 0.2s ease;
+      color: #fff;
+      background: var(--accent);
+      box-shadow: 0 4px 15px rgba(37,99,235,0.3);
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .btn::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.2);
+      transform: translate(-50%, -50%);
+      transition: width 0.6s ease, height 0.6s ease;
+    }
+    
+    .btn:hover::before {
+      width: 300px;
+      height: 300px;
+    }
+    
+    .btn:hover { 
+      transform: translateY(-2px);
+      background: var(--accent-dark);
+      box-shadow: 0 8px 25px rgba(37,99,235,0.4);
+    }
+    
+    .btn:active { 
+      transform: translateY(0);
+      box-shadow: 0 2px 8px rgba(37,99,235,0.3);
+    }
+    
+    .btn.secondary {
+      background: #1f2937;
+      color: var(--text);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      border: 1px solid rgba(37,99,235,0.3);
+    }
+    
+    .btn.secondary:hover {
+      border-color: var(--accent);
+      background: rgba(37,99,235,0.1);
+      box-shadow: 0 6px 20px rgba(37,99,235,0.2);
+    }
+    
+    .btn.danger {
+      background: linear-gradient(135deg, var(--danger), #dc2626);
+      color: #fff;
+      box-shadow: 0 4px 15px rgba(239,68,68,0.3);
+    }
+    
+    .btn.danger:hover {
+      box-shadow: 0 8px 25px rgba(239,68,68,0.4);
+    }
+    
+    .btn.small { 
+      padding: 8px 12px; 
+      font-size: 12px;
+      border-radius: 8px;
+    }
+    
+    .btn-row { 
+      display: flex; 
+      gap: 10px; 
+      flex-wrap: wrap; 
+      margin-top: 12px;
+    }
+    
+    #result {
+      margin-top: 12px;
+      padding: 14px;
+      border: 1px solid rgba(37,99,235,0.2);
+      background: rgba(11,18,32,0.6);
+      white-space: pre-wrap;
+      max-height: 240px;
+      overflow-y: auto;
+      border-radius: 12px;
+      line-height: 1.6;
+      box-shadow: inset 0 2px 8px rgba(0,0,0,0.3);
+    }
+    
+    #result b {
+      color: var(--accent);
+    }
+    
+    #result ol {
+      padding-left: 20px;
+    }
+    
+    #result li {
+      margin: 4px 0;
+      color: var(--text);
+    }
+    
+    .error { 
+      color: var(--danger); 
+      font-weight: 700;
+      text-shadow: 0 0 10px rgba(239,68,68,0.5);
+    }
+    
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0,1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    
+    .stat {
+      background: rgba(11,18,32,0.8);
+      border: 1px solid rgba(37,99,235,0.2);
+      padding: 12px 14px;
+      border-radius: 12px;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .stat::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      background: var(--accent);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    
+    .stat:hover::before {
+      opacity: 1;
+    }
+    
+    .stat:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(37,99,235,0.2);
+      border-color: var(--accent);
+    }
+    
+    .stat .label { 
+      color: var(--muted); 
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+    
+    .stat .value { 
+      font-size: 20px; 
+      font-weight: 800; 
+      margin-top: 6px;
+      color: var(--accent);
+    }
+    
+    .table-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 8px;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+    
+    .muted { 
+      color: var(--muted); 
+      font-size: 12px;
+      font-style: italic;
+    }
+    
+    /* Segment legend styling */
+    #result div[style*="display:flex"] {
+      padding: 4px 0;
+      transition: transform 0.2s ease;
+    }
+    
+    #result div[style*="display:flex"]:hover {
+      transform: translateX(4px);
+    }
+    
+    /* Loading animation */
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    
+    #result:empty::after {
+      content: '';
+      display: block;
+      width: 100%;
+      height: 20px;
+      background: linear-gradient(90deg, transparent, rgba(37,99,235,0.2), transparent);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    /* Search results styling */
+    #searchResults {
+      font-size: 12px;
+    }
+    
+    #searchResults:empty {
+      display: none;
+    }
+    
+    .search-result-item {
+      animation: slideIn 0.3s ease;
+    }
+  </style>
+</head>
+<body>
+  <div id="left-panel">
+    <div class="pill">TSP Planner · Hạ Long</div>
+    <h1>Tối ưu lộ trình</h1>
+    <p class="desc">
+      Click lên bản đồ để thêm điểm (P1, P2, ...). Có thể chỉnh/sửa trong bảng.
+    </p>
+
+    <div class="card">
+      <label>Danh sách điểm</label>
+      <div class="table-actions">
+        <button class="btn small secondary" id="addRowBtn">+ Thêm dòng trống</button>
+        <button class="btn small danger" id="clearBtn">Xóa tất cả</button>
+      </div>
+      <table id="locationsTable">
+        <thead>
+        <tr>
+          <th>Id</th>
+          <th>Lat</th>
+          <th>Lng</th>
+          <th style="width:60px;">Xóa</th>
+        </tr>
+        </thead>
+        <tbody>
+        </tbody>
+      </table>
+      <div class="muted">Nhập tay hoặc click map để thêm điểm.</div>
+    </div>
+
+    <div class="card">
+      <label for="startId">Id điểm xuất phát</label>
+      <input type="text" id="startId" placeholder="vd: P1" />
+      <label style="margin-top:10px;">
+        <input type="checkbox" id="roundTrip" checked />
+        Quay lại điểm xuất phát (round trip)
+      </label>
+      <div class="btn-row">
+        <button id="solveBtn" class="btn">Giải TSP</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <label for="searchAddress">🔍 Tìm địa chỉ trên bản đồ</label>
+      <input type="text" id="searchAddress" placeholder="Nhập địa chỉ, tên đường, địa danh..." />
+      <button id="searchBtn" class="btn secondary" style="margin-top:8px;width:100%;">Tìm kiếm</button>
+      <div id="searchResults" style="margin-top:8px;max-height:150px;overflow-y:auto;"></div>
+    </div>
+
+    <div class="card">
+      <div class="stat-grid" id="stats">
+        <div class="stat">
+          <div class="label">Tổng quãng đường</div>
+          <div class="value" id="statDist">--</div>
+        </div>
+        <div class="stat">
+          <div class="label">Thời gian ước tính</div>
+          <div class="value" id="statTime">--</div>
+        </div>
+      </div>
+      <div id="result"></div>
+    </div>
+  </div>
+
+  <div id="map"></div>
+
+  <!-- Leaflet JS + fallback -->
+  <script>
+    function loadLeaflet() {
+      return new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+        s.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+        s.crossOrigin = '';
+        s.onload = () => resolve(true);
+        s.onerror = () => {
+          const sf = document.createElement('script');
+          sf.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+          sf.crossOrigin = '';
+          sf.onload = () => resolve(true);
+          sf.onerror = () => resolve(false);
+          document.head.appendChild(sf);
+        };
+        document.head.appendChild(s);
+      });
+    }
+  </script>
+
+  <script>
+    const API_BASE = 'http://localhost:8083';
+
+    // --- MAP INIT ---
+    let map = null;
+    let markerCounter = 1;
+    const markers = [];
+    const segmentPalette = [
+      '#2563eb', '#ef4444', '#10b981',
+      '#f59e0b', '#8b5cf6', '#ec4899',
+      '#14b8a6', '#6366f1'
+    ];
+    let routeLayer = null;
+
+    async function ensureMap() {
+      const ok = await loadLeaflet();
+      if (!ok || !window.L) {
+        alert('Không tải được Leaflet (map library). Kiểm tra mạng hoặc CDN.');
+        return;
+      }
+      if (map) return;
+      map = L.map('map').setView([20.95, 107.05], 12); // tâm gần Hạ Long
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+      
+      setTimeout(() => map.invalidateSize(), 100);
+      window.addEventListener('resize', () => map && map.invalidateSize());
+      
+      // Bind map events sau khi map đã được tạo
+      map.on('click', (e) => addPoint(e.latlng));
+    }
+
+    function addPoint(latlng, manualId) {
+      if (!map) return;
+      const id = manualId || ('P' + markerCounter++);
+      const marker = L.marker(latlng).addTo(map)
+        .bindPopup(id)
+        .openPopup();
+      markers.push({ id, marker });
+
+      const tbody = document.getElementById('locationsTable').querySelector('tbody');
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><input type="text" value="${id}" /></td>
+        <td><input type="number" step="0.000001" value="${latlng.lat.toFixed(6)}" /></td>
+        <td><input type="number" step="0.000001" value="${latlng.lng.toFixed(6)}" /></td>
+        <td><button class="btn small danger" data-action="delete">X</button></td>
+      `;
+      tbody.appendChild(tr);
+
+      const startInput = document.getElementById('startId');
+      if (!startInput.value) {
+        startInput.value = id;
+      }
+    }
+
+    // Khởi tạo map
+    ensureMap();
+
+    // Helpers
+    function clearRoute() {
+      if (routeLayer && map) {
+        map.removeLayer(routeLayer);
+        routeLayer = null;
+      }
+    }
+    function removeMarkerById(id) {
+      if (!map) return;
+      const idx = markers.findIndex(m => m.id === id);
+      if (idx >= 0) {
+        map.removeLayer(markers[idx].marker);
+        markers.splice(idx, 1);
+      }
+    }
+    function fitAll() {
+      if (!map) return;
+      const allLayers = [...markers.map(m => m.marker)];
+      if (routeLayer) {
+        routeLayer.eachLayer ? routeLayer.eachLayer(l => allLayers.push(l)) : allLayers.push(routeLayer);
+      }
+      const groups = allLayers.filter(Boolean);
+      if (!groups.length) return;
+      const grp = L.featureGroup(groups);
+      map.fitBounds(grp.getBounds(), { padding: [20, 20] });
+    }
+
+    // Table actions
+    document.getElementById('addRowBtn').addEventListener('click', () => {
+      const tbody = document.querySelector('#locationsTable tbody');
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><input type="text" value="" /></td>
+        <td><input type="number" step="0.000001" value="" /></td>
+        <td><input type="number" step="0.000001" value="" /></td>
+        <td><button class="btn small danger" data-action="delete">X</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      document.querySelector('#locationsTable tbody').innerHTML = '';
+      markerCounter = 1;
+      if (map) {
+        markers.forEach(m => map.removeLayer(m.marker));
+      }
+      markers.length = 0;
+      clearRoute();
+      document.getElementById('result').textContent = '';
+      document.getElementById('statDist').textContent = '--';
+      document.getElementById('statTime').textContent = '--';
+    });
+
+    document.querySelector('#locationsTable tbody').addEventListener('click', (e) => {
+      if (e.target.dataset.action === 'delete') {
+        const row = e.target.closest('tr');
+        const id = row.querySelector('td:first-child input').value.trim();
+        removeMarkerById(id);
+        row.remove();
+        clearRoute();
+      }
+    });
+
+    // --- CALL API TSP ---
+    document.getElementById('solveBtn').addEventListener('click', async () => {
+      const resultDiv = document.getElementById('result');
+      resultDiv.textContent = 'Đang gửi yêu cầu...';
+
+      clearRoute();
+
+      try {
+        const locations = [];
+        const rows = document
+          .getElementById('locationsTable')
+          .querySelectorAll('tbody tr');
+
+        rows.forEach(row => {
+          const inputs = row.querySelectorAll('input');
+          const id = inputs[0].value.trim();
+          const lat = parseFloat(inputs[1].value);
+          const lng = parseFloat(inputs[2].value);
+
+          if (!id || isNaN(lat) || isNaN(lng)) {
+            return; // bỏ qua dòng rỗng/thiếu
+          }
+          locations.push({ id, lat, lng, name: id });
+        });
+
+        if (locations.length < 2) {
+          resultDiv.innerHTML = '<span class="error">Cần ít nhất 2 điểm trên bản đồ/bảng.</span>';
+          return;
+        }
+
+        const startLocationId = document.getElementById('startId').value.trim() || null;
+        const roundTrip = document.getElementById('roundTrip').checked;
+
+        const body = {
+          locations,
+          startLocationId,
+          roundTrip
+        };
+
+        const response = await fetch(API_BASE + '/api/tsp/solve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+
+        if (!response.ok) {
+          const text = await response.text();
+          resultDiv.innerHTML =
+            '<span class="error">Lỗi từ server (status ' + response.status + '):</span>\n' +
+            text;
+          return;
+        }
+
+        const data = await response.json();
+        console.log('Response data:', data); // Debug
+
+        // Cập nhật stat
+        document.getElementById('statDist').textContent = (data.totalDistanceInMeters / 1000).toFixed(3) + ' km';
+        document.getElementById('statTime').textContent = (data.totalTimeInMs / 60000).toFixed(1) + ' phút';
+
+        // Hiển thị kết quả text + legend màu
+        let html = '';
+        html += '<b>Thứ tự các điểm:</b><br/>';
+        html += '<ol>';
+        data.orderedLocations.forEach(loc => {
+          html += '<li>' +
+            (loc.name || loc.id) +
+            ' (id=' + loc.id + ', lat=' + loc.lat + ', lng=' + loc.lng + ')' +
+            '</li>';
+        });
+        html += '</ol>';
+
+        // Chi tiết từng chặng với màu, quãng đường và thời gian
+        const segments = data.routeSegments || [];
+        console.log('Segments:', segments); // Debug
+        
+        if (segments.length > 0) {
+          html += '<div style="margin-top:14px;border-top:1px solid rgba(37,99,235,0.2);padding-top:10px;"><b>🚗 Chi tiết từng chặng:</b><br/>';
+          segments.forEach((seg, i) => {
+            const color = segmentPalette[i % segmentPalette.length];
+            const distKm = (seg.distanceInMeters / 1000).toFixed(2);
+            const timeMin = (seg.timeInMs / 60000).toFixed(1);
+            html += `<div style="display:flex;align-items:center;gap:10px;margin-top:6px;padding:6px 10px;background:rgba(37,99,235,0.08);border-left:3px solid ${color};border-radius:6px;transition:all 0.2s;">
+              <span style="font-weight:700;color:${color};min-width:80px;">${seg.fromId} → ${seg.toId}</span>
+              <span style="flex:1;color:var(--text);font-size:12px;">
+                <span style="background:rgba(37,99,235,0.2);padding:2px 6px;border-radius:4px;margin-right:6px;">📏 ${distKm} km</span>
+                <span style="background:rgba(37,99,235,0.15);padding:2px 6px;border-radius:4px;">⏱️ ${timeMin} phút</span>
+              </span>
+            </div>`;
+          });
+          html += '</div>';
+        } else {
+          html += '<div style="margin-top:10px;color:var(--muted);font-style:italic;">⚠️ Không có chi tiết chặng (server chưa trả về routeSegments)</div>';
+        }
+
+        resultDiv.innerHTML = html;
+
+        // Vẽ route: ưu tiên polyline thật từ GraphHopper nếu có
+        if (!map) return;
+        const geoms = data.routeGeometries || [];
+        if (geoms.length > 0) {
+          const polylines = [];
+          const allPoints = [];
+          geoms.forEach((seg, idx) => {
+            const color = segmentPalette[idx % segmentPalette.length];
+            const pts = seg.map(p => [p[0], p[1]]);
+            allPoints.push(...pts);
+            polylines.push(L.polyline(pts, { color, weight: 5, opacity: 0.9 }));
+          });
+          routeLayer = L.layerGroup(polylines).addTo(map);
+          if (allPoints.length > 0) {
+            const bounds = L.latLngBounds(allPoints);
+            map.fitBounds(bounds, { padding: [20, 20] });
+          }
+        } else {
+          // fallback: nối thẳng các điểm theo thứ tự
+          const latlngs = data.orderedLocations.map(loc => [loc.lat, loc.lng]);
+          routeLayer = L.polyline(latlngs, { color: '#2563eb', weight: 5 }).addTo(map);
+          map.fitBounds(routeLayer.getBounds(), { padding: [20, 20] });
+        }
+
+      } catch (err) {
+        resultDiv.innerHTML =
+          '<span class="error">Lỗi khi gọi API:</span> ' + (err.message || err);
+      }
+    });
+
+    // --- SEARCH ADDRESS ---
+    document.getElementById('searchBtn').addEventListener('click', async () => {
+      const query = document.getElementById('searchAddress').value.trim();
+      const resultsDiv = document.getElementById('searchResults');
+      
+      if (!query) {
+        resultsDiv.innerHTML = '<small style="color:var(--muted);">Nhập địa chỉ để tìm kiếm</small>';
+        return;
+      }
+
+      resultsDiv.innerHTML = '<small style="color:var(--muted);">Đang tìm kiếm...</small>';
+
+      try {
+        // Sử dụng Nominatim API (OpenStreetMap)
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&addressdetails=1`,
+          {
+            headers: {
+              'User-Agent': 'TSP-Planner-HaLong/1.0'
+            }
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error('Lỗi khi tìm kiếm');
+        }
+
+        const results = await response.json();
+
+        if (results.length === 0) {
+          resultsDiv.innerHTML = '<small style="color:var(--muted);">Không tìm thấy kết quả</small>';
+          return;
+        }
+
+        let html = '<div style="display:flex;flex-direction:column;gap:6px;">';
+        results.forEach((r, idx) => {
+            html += `<div class="search-result-item" data-lat="${r.lat}" data-lng="${r.lon}" data-name="${r.display_name}" 
+            style="padding:8px;background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.2);border-radius:6px;cursor:pointer;transition:all 0.2s;font-size:12px;">
+            <div style="font-weight:600;color:var(--accent);">📍 ${r.display_name}</div>
+          </div>`;
+        });
+        html += '</div>';
+        resultsDiv.innerHTML = html;
+
+        // Click vào kết quả để di chuyển map
+        resultsDiv.querySelectorAll('.search-result-item').forEach(item => {
+          item.addEventListener('click', () => {
+            const lat = parseFloat(item.dataset.lat);
+            const lng = parseFloat(item.dataset.lng);
+            const name = item.dataset.name;
+            
+            if (map) {
+              map.setView([lat, lng], 15);
+              // Highlight tạm thời
+              const circle = L.circleMarker([lat, lng], {
+                radius: 10,
+                color: '#2563eb',
+                fillColor: '#2563eb',
+                fillOpacity: 0.3,
+                weight: 2
+              }).addTo(map);
+              
+              setTimeout(() => map.removeLayer(circle), 2000);
+            }
+            
+            resultsDiv.innerHTML = `<small style="color:var(--success);">✓ Đã di chuyển đến: ${name.split(',')[0]}</small>`;
+          });
+          
+          // Hover effect
+          item.addEventListener('mouseenter', () => {
+            item.style.background = 'rgba(37,99,235,0.2)';
+            item.style.borderColor = 'var(--accent)';
+            item.style.transform = 'translateX(4px)';
+          });
+          item.addEventListener('mouseleave', () => {
+            item.style.background = 'rgba(37,99,235,0.08)';
+            item.style.borderColor = 'rgba(37,99,235,0.2)';
+            item.style.transform = 'translateX(0)';
+          });
+        });
+
+      } catch (err) {
+        resultsDiv.innerHTML = `<small style="color:var(--danger);">Lỗi: ${err.message}</small>`;
+      }
+    });
+
+    // Enter để search
+    document.getElementById('searchAddress').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        document.getElementById('searchBtn').click();
+      }
+    });
+  </script>
+</body>
+</html>
+
+
